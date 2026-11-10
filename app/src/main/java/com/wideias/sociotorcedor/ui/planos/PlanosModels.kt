@@ -23,6 +23,12 @@ data class PlanoInfo(
     val diferenciais  : List<Pair<String, String>>
 )
 
+sealed interface AssinaturaState {
+    object Parado : AssinaturaState
+    object Carregando : AssinaturaState
+    data class Sucesso(val mensagem: String) : AssinaturaState
+    data class Erro(val mensagem: String) : AssinaturaState
+}
 class PlanosViewModel(
     private val repository: PlanoRepository = PlanoRepository()
 ) : ViewModel() {
@@ -42,6 +48,26 @@ class PlanosViewModel(
             }
         }
     }
+    private val _assinatura = MutableStateFlow<AssinaturaState>(AssinaturaState.Parado)
+    val assinatura: StateFlow<AssinaturaState> = _assinatura.asStateFlow()
+
+    fun assinar(usuarioId: Int, tipo: TipoPlano) {
+        viewModelScope.launch {
+            _assinatura.value = AssinaturaState.Carregando
+            _assinatura.value = try {
+                val resposta = repository.assinar(usuarioId, tipo)
+                AssinaturaState.Sucesso(resposta.message)
+            } catch (e: Exception) {
+                AssinaturaState.Erro(e.message ?: "Erro ao assinar")
+            }
+        }
+    }
+
+    fun limparAssinatura() {
+        _assinatura.value = AssinaturaState.Parado
+    }
+
+
 }
 
 data class PlanosUiState(

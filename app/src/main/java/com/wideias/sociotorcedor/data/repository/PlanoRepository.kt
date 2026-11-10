@@ -5,8 +5,12 @@ import com.wideias.sociotorcedor.data.remote.RetrofitClient
 import com.wideias.sociotorcedor.ui.planos.PlanoInfo
 import com.wideias.sociotorcedor.ui.planos.TipoPlano
 import com.wideias.sociotorcedor.ui.theme.AppColors
-
+import com.wideias.sociotorcedor.data.remote.AssinaturaResponse
+import com.wideias.sociotorcedor.data.remote.AssinaturaRequest
 class PlanoRepository {
+
+    suspend fun assinar(usuarioId: Int, tipo: TipoPlano): AssinaturaResponse =
+        RetrofitClient.api.assinar(AssinaturaRequest(usuarioId, tipo.name))
     suspend fun getPlanos(): List<PlanoInfo> =
         RetrofitClient.api.getPlanos().map { it.toPlanoInfo() }
 

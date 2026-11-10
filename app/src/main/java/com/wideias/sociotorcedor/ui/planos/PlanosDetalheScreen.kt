@@ -23,6 +23,8 @@ import com.wideias.sociotorcedor.ui.theme.BebasNeue
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.LocalActivity
 import androidx.lifecycle.viewmodel.compose.viewModel
+import android.widget.Toast
+import androidx.compose.ui.platform.LocalContext
 
 @Composable
 fun PlanoDetalheScreen(
@@ -31,6 +33,22 @@ fun PlanoDetalheScreen(
     viewModel: PlanosViewModel = viewModel(LocalActivity.current as ComponentActivity)
 ) {
     val state by viewModel.state.collectAsState()
+    val assinatura by viewModel.assinatura.collectAsState()
+    val context = LocalContext.current
+
+    LaunchedEffect(assinatura) {
+        when (val a = assinatura) {
+            is AssinaturaState.Sucesso -> {
+                Toast.makeText(context, a.mensagem, Toast.LENGTH_LONG).show()
+                viewModel.limparAssinatura()
+            }
+            is AssinaturaState.Erro -> {
+                Toast.makeText(context, a.mensagem, Toast.LENGTH_LONG).show()
+                viewModel.limparAssinatura()
+            }
+            else -> Unit
+        }
+    }
 
     when {
         state.carregando -> Box(
@@ -50,15 +68,22 @@ fun PlanoDetalheScreen(
             Button(onClick = { viewModel.carregarPlanos() }) { Text("Tentar novamente") }
         }
 
-        else -> PlanoDetalheContent(tipoPlano, navController, state.planos)
-    }
+        else -> PlanoDetalheContent(
+            tipoPlano = tipoPlano,
+            navController = navController,
+            planosInfo = state.planos,
+            carregandoAssinatura = assinatura is AssinaturaState.Carregando,
+            onAssinar = { tipo -> viewModel.assinar(USUARIO_TESTE_ID, tipo) }
+        )    }
 }
 
 @Composable
 fun PlanoDetalheContent(
     tipoPlano: String,
     navController: NavController,
-    planosInfo: List<PlanoInfo>
+    planosInfo: List<PlanoInfo>,
+    carregandoAssinatura: Boolean,
+    onAssinar: (TipoPlano) -> Unit
 ) {
     val plano = planosInfo.firstOrNull { it.tipo.name == tipoPlano } ?: planosInfo.first()
     val scrollState = rememberScrollState()
@@ -214,12 +239,19 @@ fun PlanoDetalheContent(
                 Text(text = "R$ ${plano.preco}", color = Color.White, fontFamily = BebasNeue, fontSize = 32.sp, fontWeight = FontWeight.Bold)
                 Spacer(modifier = Modifier.height(12.dp))
                 Button(
-                    onClick = { },
+                    onClick = { onAssinar(plano.tipo) },
+                    enabled = !carregandoAssinatura,
                     shape = RoundedCornerShape(50.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = Color.White),
                     modifier = Modifier.fillMaxWidth(0.7f).height(46.dp)
                 ) {
-                    Text(text = "ASSINAR AGORA", color = plano.cor, fontFamily = BebasNeue, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    Text(
+                        text = "ASSINAR AGORA",
+                        color = plano.cor,
+                        fontFamily = BebasNeue,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 16.sp
+                    )
                 }
             }
         }

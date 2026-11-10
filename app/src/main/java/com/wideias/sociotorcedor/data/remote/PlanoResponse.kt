@@ -1,4 +1,6 @@
 package com.wideias.sociotorcedor.data.remote
+import com.google.gson.annotations.SerializedName
+
 
 data class DiferencialResponse(
     val titulo:String,
@@ -16,3 +18,12 @@ data class PlanoResponse(
     val diferenciais: List<DiferencialResponse>
 )
 
+data class AssinaturaRequest(
+    @SerializedName("usuario_id") val usuarioId: Int,
+    @SerializedName("plano_tipo") val planoTipo: String
+)
+
+data class AssinaturaResponse(
+    val message: String,
+    val id: Int
+)
