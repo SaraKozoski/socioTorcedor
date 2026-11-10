@@ -20,10 +20,46 @@ import androidx.navigation.NavController
 import com.wideias.sociotorcedor.R
 import com.wideias.sociotorcedor.ui.home.HomeColors
 import com.wideias.sociotorcedor.ui.theme.BebasNeue
-
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.LocalActivity
+import androidx.lifecycle.viewmodel.compose.viewModel
 
 @Composable
-fun PlanoDetalheScreen(tipoPlano: String, navController: NavController) {
+fun PlanoDetalheScreen(
+    tipoPlano: String,
+    navController: NavController,
+    viewModel: PlanosViewModel = viewModel(LocalActivity.current as ComponentActivity)
+) {
+    val state by viewModel.state.collectAsState()
+
+    when {
+        state.carregando -> Box(
+            modifier = Modifier.fillMaxSize().background(HomeColors.Fundo),
+            contentAlignment = Alignment.Center
+        ) {
+            CircularProgressIndicator(color = Color.White)
+        }
+
+        state.erro != null || state.planos.isEmpty() -> Column(
+            modifier = Modifier.fillMaxSize().background(HomeColors.Fundo),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Text("Erro ao carregar o plano", color = Color.White)
+            Spacer(modifier = Modifier.height(8.dp))
+            Button(onClick = { viewModel.carregarPlanos() }) { Text("Tentar novamente") }
+        }
+
+        else -> PlanoDetalheContent(tipoPlano, navController, state.planos)
+    }
+}
+
+@Composable
+fun PlanoDetalheContent(
+    tipoPlano: String,
+    navController: NavController,
+    planosInfo: List<PlanoInfo>
+) {
     val plano = planosInfo.firstOrNull { it.tipo.name == tipoPlano } ?: planosInfo.first()
     val scrollState = rememberScrollState()
     var pullAcumulado by remember { mutableStateOf(0f) }
