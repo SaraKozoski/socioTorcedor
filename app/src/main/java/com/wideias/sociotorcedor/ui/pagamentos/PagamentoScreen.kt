@@ -39,6 +39,7 @@ fun PagamentoScreen(
     val itensAgrupados = itens.groupBy { it.produto.id }
 
     var formaPagamento by remember { mutableStateOf<String?>(null) }
+    var enviando by remember { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
@@ -97,19 +98,31 @@ fun PagamentoScreen(
 
                         Button(
                             onClick = {
-                                scope.launch {
-                                    if (formaPagamento == "saldo") {
-                                        userViewModel.debitarSaldo(total)
-                                    } else {
-                                        userViewModel.adicionarPontos(total)
+                                if (!userViewModel.estaLogado) {
+                                    navController.navigate("login")
+                                    return@Button
+                                }
+                                enviando = true
+                                userViewModel.finalizarPedido(
+                                    itens = carrinhoViewModel.itens.value,
+                                    pagarComSaldo = formaPagamento == "saldo"
+                                ) { resultado ->
+                                    scope.launch {
+                                        resultado
+                                            .onSuccess {
+                                                carrinhoViewModel.limparCarrinho()
+                                                snackbarHostState.showSnackbar("Pedido realizado! +${it.pontosGanhos} pontos")
+                                                navController.popBackStack()
+                                                navController.popBackStack()
+                                            }
+                                            .onFailure {
+                                                enviando = false
+                                                snackbarHostState.showSnackbar(it.message ?: "Erro no pedido")
+                                            }
                                     }
-                                    carrinhoViewModel.limparCarrinho()
-                                    snackbarHostState.showSnackbar("Pedido realizado com sucesso!")
-                                    navController.popBackStack()
-                                    navController.popBackStack()
                                 }
                             },
-                            enabled = formaPagamento != null && !saldoInsuficiente,
+                            enabled = formaPagamento != null && !saldoInsuficiente && !enviando,
                             shape = RoundedCornerShape(12.dp),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = HomeColors.Cards1,

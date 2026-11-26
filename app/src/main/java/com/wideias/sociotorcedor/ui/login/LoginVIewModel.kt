@@ -3,37 +3,13 @@ package com.wideias.sociotorcedor.ui.login
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
-import com.wideias.sociotorcedor.data.local.entity.SocioEntity
+import com.wideias.sociotorcedor.data.api.LoginRequest
+import com.wideias.sociotorcedor.data.api.RetrofitClient
+import com.wideias.sociotorcedor.data.api.apiCall
 import com.wideias.sociotorcedor.viewmodel.UserViewModel
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
-
-private val MOCK_SOCIO_COM_PLANO = SocioEntity(
-    id             = "1",
-    nome           = "João Torcedor",
-    cpf            = "12345678901",
-    email          = "joao@teste.com",
-    plano          = "Plano Ouro",
-    numeroCadastro = "0001",
-    fotoUrl        = null
-)
-
-private val MOCK_SOCIO_SEM_PLANO = SocioEntity(
-    id             = "2",
-    nome           = "Maria Torcedora",
-    cpf            = "98765432100",
-    email          = "maria@teste.com",
-    plano          = "",
-    numeroCadastro = "0002",
-    fotoUrl        = null
-)
-
-private val MOCK_USUARIOS = mapOf(
-    "12345678901" to Pair("123456", MOCK_SOCIO_COM_PLANO),
-    "98765432100" to Pair("123456", MOCK_SOCIO_SEM_PLANO)
-)
 
 class LoginViewModel(
     private val userViewModel: UserViewModel
@@ -54,26 +30,20 @@ class LoginViewModel(
 
         _loginState.value = LoginState.Carregando
         viewModelScope.launch {
-            delay(800)
-            val usuario = MOCK_USUARIOS[cpf]
-            if (usuario != null && usuario.first == senha) {
-                userViewModel.login(usuario.second, senha)
-                _loginState.value = LoginState.Sucesso
-            } else {
-                _loginState.value = LoginState.Erro("CPF ou senha incorretos")
-            }
+            apiCall { RetrofitClient.api.login(LoginRequest(cpf = cpf, senha = senha)) }
+                .onSuccess { resposta ->
+                    userViewModel.aplicarLogin(resposta, senha)
+                    _loginState.value = LoginState.Sucesso
+                }
+                .onFailure { e ->
+                    _loginState.value = LoginState.Erro(e.message ?: "Erro ao entrar")
+                }
         }
     }
 
     fun loginComGoogle(idToken: String) {
-        _loginState.value = LoginState.Carregando
-        viewModelScope.launch {
-            try {
-                _loginState.value = LoginState.Sucesso
-            } catch (e: Exception) {
-                _loginState.value = LoginState.Erro("Erro Google: ${e.message}")
-            }
-        }
+        // O login com Google ainda não existe na API (precisa validar o idToken no servidor).
+        _loginState.value = LoginState.Erro("Login com Google ainda não disponível")
     }
 
     fun resetState() {

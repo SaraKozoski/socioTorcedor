@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import com.wideias.sociotorcedor.viewmodel.UserViewModel
 
 enum class TipoPlano { RED, GOLD, BLACK, NENHUM }
 
@@ -41,25 +42,27 @@ class PlanosViewModel(
     fun carregarPlanos() {
         viewModelScope.launch {
             _state.value = PlanosUiState(carregando = true)
-            _state.value = try {
-                PlanosUiState(planos = repository.getPlanos(), carregando = false)
-            } catch (e: Exception) {
-                PlanosUiState(carregando = false, erro = e.message ?: "Erro ao carregar planos")
-            }
+            _state.value = repository.getPlanos().fold(
+                onSuccess = { PlanosUiState(planos = it, carregando = false) },
+                onFailure = { PlanosUiState(carregando = false, erro = it.message ?: "Erro ao carregar planos") }
+            )
         }
     }
     private val _assinatura = MutableStateFlow<AssinaturaState>(AssinaturaState.Parado)
     val assinatura: StateFlow<AssinaturaState> = _assinatura.asStateFlow()
 
-    fun assinar(usuarioId: Int, tipo: TipoPlano) {
-        viewModelScope.launch {
-            _assinatura.value = AssinaturaState.Carregando
-            _assinatura.value = try {
-                val resposta = repository.assinar(usuarioId, tipo)
-                AssinaturaState.Sucesso(resposta.message)
-            } catch (e: Exception) {
-                AssinaturaState.Erro(e.message ?: "Erro ao assinar")
-            }
+    /** Assina o plano no servidor (planos.php?acao=assinar) com o token do usuário logado. */
+    fun assinar(userViewModel: UserViewModel, tipo: TipoPlano) {
+        if (!userViewModel.estaLogado) {
+            _assinatura.value = AssinaturaState.Erro("Faça login para assinar um plano")
+            return
+        }
+        _assinatura.value = AssinaturaState.Carregando
+        userViewModel.assinarPlano(tipo.name) { r ->
+            _assinatura.value = r.fold(
+                onSuccess = { AssinaturaState.Sucesso("Plano ${tipo.name} assinado!") },
+                onFailure = { AssinaturaState.Erro(it.message ?: "Erro ao assinar") }
+            )
         }
     }
 

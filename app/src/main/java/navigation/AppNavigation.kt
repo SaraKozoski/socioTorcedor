@@ -142,7 +142,7 @@ fun NavegacaoInterna(
         }
 
         composable(Tela.Ingresso.rota) {
-            ComprarIngressosScreen(navController = navController,jogoIdSelecionado = -1)
+            ComprarIngressosScreen(navController = navController, userViewModel = userViewModel, jogoIdSelecionado = -1)
         }
 
         composable(
@@ -155,6 +155,7 @@ fun NavegacaoInterna(
                val jogoId = backStackEntry.arguments?.getInt("jogoId") ?: -1
                ComprarIngressosScreen(
                     navController = navController,
+                    userViewModel = userViewModel,
                     jogoIdSelecionado = jogoId
                 )
         }
@@ -241,7 +242,7 @@ fun NavegacaoInterna(
             }
         ) { backStackEntry ->
             val tipoPlano = backStackEntry.arguments?.getString("tipoPlano") ?: "RED"
-            PlanoDetalheScreen(tipoPlano = tipoPlano, navController = navController)
+            PlanoDetalheScreen(tipoPlano = tipoPlano, navController = navController, userViewModel = userViewModel)
         }
 
         composable(Tela.Time.rota) {

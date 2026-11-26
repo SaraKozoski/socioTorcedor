@@ -1,5 +1,7 @@
 package com.wideias.sociotorcedor.ui.alimentacao
 
+import android.widget.Toast
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.background
@@ -219,6 +221,7 @@ fun CardapioResgateScreen(
 ) {
     val pontosUsuario by userViewModel.pontos.collectAsState()
     var resgateAtivo by remember { mutableStateOf<ResgateInfo?>(null) }
+    val context = LocalContext.current
 
     resgateAtivo?.let { info ->
         QrCodeResgateDialog(
@@ -394,12 +397,19 @@ fun CardapioResgateScreen(
                         habilitado = temPontos,
                         onResgatar = {
                             if (temPontos) {
-                                userViewModel.resgatarPontos(pontosProduto)
-                                resgateAtivo = ResgateInfo(
-                                    codigo = gerarCodigoResgate(),
-                                    nomeProduto = produto.nome,
-                                    pontos = pontosProduto
-                                )
+                                userViewModel.resgatarProduto(produto.id) { resultado ->
+                                    resultado
+                                        .onSuccess { r ->
+                                            resgateAtivo = ResgateInfo(
+                                                codigo = r.qrCode,
+                                                nomeProduto = produto.nome,
+                                                pontos = pontosProduto
+                                            )
+                                        }
+                                        .onFailure {
+                                            Toast.makeText(context, it.message ?: "Erro no resgate", Toast.LENGTH_LONG).show()
+                                        }
+                                }
                             }
                         },
                         onVerDetalhes = { onVerDetalhes(produto) }

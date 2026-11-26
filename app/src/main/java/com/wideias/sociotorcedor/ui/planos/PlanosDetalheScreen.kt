@@ -25,11 +25,13 @@ import androidx.activity.compose.LocalActivity
 import androidx.lifecycle.viewmodel.compose.viewModel
 import android.widget.Toast
 import androidx.compose.ui.platform.LocalContext
+import com.wideias.sociotorcedor.viewmodel.UserViewModel
 
 @Composable
 fun PlanoDetalheScreen(
     tipoPlano: String,
     navController: NavController,
+    userViewModel: UserViewModel,
     viewModel: PlanosViewModel = viewModel(LocalActivity.current as ComponentActivity)
 ) {
     val state by viewModel.state.collectAsState()
@@ -41,6 +43,7 @@ fun PlanoDetalheScreen(
             is AssinaturaState.Sucesso -> {
                 Toast.makeText(context, a.mensagem, Toast.LENGTH_LONG).show()
                 viewModel.limparAssinatura()
+                navController.navigate("meueespaco")
             }
             is AssinaturaState.Erro -> {
                 Toast.makeText(context, a.mensagem, Toast.LENGTH_LONG).show()
@@ -73,8 +76,9 @@ fun PlanoDetalheScreen(
             navController = navController,
             planosInfo = state.planos,
             carregandoAssinatura = assinatura is AssinaturaState.Carregando,
-            onAssinar = { tipo -> viewModel.assinar(USUARIO_TESTE_ID, tipo) }
-        )    }
+            onAssinar = { tipo -> viewModel.assinar(userViewModel, tipo) }
+        )
+    }
 }
 
 @Composable

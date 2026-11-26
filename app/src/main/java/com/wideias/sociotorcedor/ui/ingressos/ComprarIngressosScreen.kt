@@ -22,6 +22,9 @@ import androidx.navigation.NavController
 import com.wideias.sociotorcedor.ui.theme.BebasNeue
 import com.wideias.sociotorcedor.ui.theme.FundoEscuro
 import com.wideias.sociotorcedor.ui.theme.AppColors
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.wideias.sociotorcedor.viewmodel.UserViewModel
+import kotlinx.coroutines.launch
 
 private val CardEscuro    get() = AppColors.cardDark2
 private val TextoSecund   get() = AppColors.textSecondary2
@@ -32,95 +35,50 @@ private val BordaCard     get() = AppColors.cardBorder
 private val White = Color.White
 
 
-enum class StatusIngresso { DISPONIVEL, ESGOTADO, EM_BREVE }
-
-data class JogoDisponivel(
-    val id          : Int,
-    val mandante    : String,
-    val visitante   : String,
-    val competicao  : String,
-    val data        : String,
-    val hora        : String,
-    val estadio     : String,
-    val precoMinimo : Double?,
-    val precoOriginal: Double? = null,
-    val status      : StatusIngresso,
-    val dataAbertura: String? = null   // usado quando status == EM_BREVE
-)
-
-// ────────────────────────────────────────────────
-// Dados mockados — substitua por chamada à API
-// ────────────────────────────────────────────────
-
-private val jogosMock = listOf(
-    JogoDisponivel(
-        id           = 1,
-        mandante     = "Atlético",
-        visitante    = "Flamengo",
-        competicao   = "Brasileirão · Rodada 14",
-        data         = "07 Jun, Sáb",
-        hora         = "16h00",
-        estadio      = "Arena MRV",
-        precoMinimo  = 45.0,
-        precoOriginal = 50.0,
-        status       = StatusIngresso.DISPONIVEL
-    ),
-    JogoDisponivel(
-        id           = 2,
-        mandante     = "Atlético",
-        visitante    = "Corinthians",
-        competicao   = "Copa do Brasil · Oitavas",
-        data         = "12 Jun, Qui",
-        hora         = "19h30",
-        estadio      = "Arena MRV",
-        precoMinimo  = 60.0,
-        precoOriginal = 80.0,
-        status       = StatusIngresso.DISPONIVEL
-    ),
-    JogoDisponivel(
-        id           = 3,
-        mandante     = "Atlético",
-        visitante    = "Palmeiras",
-        competicao   = "Brasileirão · Rodada 15",
-        data         = "15 Jun, Dom",
-        hora         = "18h00",
-        estadio      = "Arena MRV",
-        precoMinimo  = null,
-        status       = StatusIngresso.ESGOTADO
-    ),
-    JogoDisponivel(
-        id           = 4,
-        mandante     = "Atlético",
-        visitante    = "Nacional",
-        competicao   = "Libertadores · Fase de Grupos",
-        data         = "22 Jun, Dom",
-        hora         = "21h30",
-        estadio      = "Arena MRV",
-        precoMinimo  = null,
-        status       = StatusIngresso.EM_BREVE,
-        dataAbertura = "18 Jun"
-    ),
-    JogoDisponivel(
-        id           = 5,
-        mandante     = "Atlético",
-        visitante    = "São Paulo",
-        competicao   = "Brasileirão · Rodada 16",
-        data         = "28 Jun, Sáb",
-        hora         = "17h00",
-        estadio      = "Arena MRV",
-        precoMinimo  = null,
-        status       = StatusIngresso.EM_BREVE,
-        dataAbertura = "23 Jun"
-    )
-)
-
-
 @Composable
-fun ComprarIngressosScreen(navController: NavController, jogoIdSelecionado: Int = -1) {
-    val jogosDisponiveis = remember { jogosMock.filter { it.status != StatusIngresso.EM_BREVE } }
-    val jogosEmBreve     = remember { jogosMock.filter { it.status == StatusIngresso.EM_BREVE } }
-    val scrollState = rememberScrollState()
+fun ComprarIngressosScreen(
+    navController: NavController,
+    userViewModel: UserViewModel,
+    jogoIdSelecionado: Int = -1
+) {
+    val vm: IngressosViewModel = viewModel()
+    val jogos      by vm.jogos.collectAsState()
+    val carregando by vm.carregando.collectAsState()
+    val erro       by vm.erro.collectAsState()
+    val jogosDisponiveis = jogos.filter { it.status != StatusIngresso.EM_BREVE }
+    val jogosEmBreve     = jogos.filter { it.status == StatusIngresso.EM_BREVE }
 
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    var comprando by remember { mutableStateOf(false) }
+
+    fun comprar(jogo: JogoDisponivel) {
+        if (comprando) return
+        if (!userViewModel.estaLogado) {
+            navController.navigate("login")
+            return
+        }
+        val setor = vm.setorMaisBarato(jogo.id)
+        if (setor == null) {
+            scope.launch { snackbarHostState.showSnackbar("Nenhum setor disponível para este jogo") }
+            return
+        }
+        comprando = true
+        userViewModel.comprarIngresso(setor.ingressoJogoId, pagarComSaldo = false) { r ->
+            comprando = false
+            r.onSuccess { vm.carregar() }   // atualiza disponibilidade
+            scope.launch {
+                snackbarHostState.showSnackbar(
+                    r.fold(
+                        onSuccess = { "Ingresso comprado! Setor ${setor.setor}" },
+                        onFailure = { it.message ?: "Erro ao comprar ingresso" }
+                    )
+                )
+            }
+        }
+    }
+
+    Box(modifier = Modifier.fillMaxSize()) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -147,13 +105,32 @@ fun ComprarIngressosScreen(navController: NavController, jogoIdSelecionado: Int 
                 .padding(horizontal = 14.dp)
                 .padding(bottom = 24.dp)
         ) {
+            if (carregando && jogos.isEmpty()) {
+                Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(color = VermelhoBotao)
+                }
+            }
+            erro?.let { mensagem ->
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(mensagem, color = TextoSecund, fontSize = 13.sp)
+                    Spacer(Modifier.height(8.dp))
+                    Button(
+                        onClick = { vm.carregar() },
+                        colors  = ButtonDefaults.buttonColors(containerColor = VermelhoBotao)
+                    ) { Text("Tentar novamente", color = White) }
+                }
+            }
+
             SectionLabel(texto = "VENDAS ABERTAS")
 
             jogosDisponiveis.forEach { jogo ->
                 CartaoJogo(
                     jogo       = jogo,
                     destacado = jogo.id == jogoIdSelecionado,
-                    onComprar  = { /* navController.navigate("checkout/${jogo.id}") */ },
+                    onComprar  = { comprar(jogo) },
                 )
                 Spacer(Modifier.height(12.dp))
             }
@@ -173,6 +150,11 @@ fun ComprarIngressosScreen(navController: NavController, jogoIdSelecionado: Int 
                 Spacer(Modifier.height(12.dp))
             }
         }
+    }
+    SnackbarHost(
+        hostState = snackbarHostState,
+        modifier  = Modifier.align(Alignment.BottomCenter)
+    )
     }
 }
 

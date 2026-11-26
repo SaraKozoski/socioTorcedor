@@ -3,6 +3,9 @@ package com.wideias.sociotorcedor.ui.cadastro
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.wideias.sociotorcedor.data.api.CadastroRequest
+import com.wideias.sociotorcedor.data.api.RetrofitClient
+import com.wideias.sociotorcedor.data.api.apiCall
 import com.wideias.sociotorcedor.viewmodel.UserViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -47,14 +50,30 @@ class CadastroViewModel(
             return
         }
 
+        val request = CadastroRequest(
+            nome           = nome.trim(),
+            email          = email.trim(),
+            cpf            = cpf,
+            senha          = senha,
+            dataNascimento = dataNasc.ifBlank { null },
+            logradouro     = logradouro.ifBlank { null },
+            numero         = numero.ifBlank { null },
+            cep            = cep.ifBlank { null },
+            cidade         = cidade.ifBlank { null },
+            uf             = uf.ifBlank { null }
+        )
+
+        _cadastroState.value = CadastroState.Carregando
         viewModelScope.launch {
-            _cadastroState.value = CadastroState.Carregando
-            try {
-                // userViewModel.cadastrar(nome, email, dataNasc, cpf, logradouro, cep, cidade, uf, numero, senha)
-                _cadastroState.value = CadastroState.Sucesso
-            } catch (e: Exception) {
-                _cadastroState.value = CadastroState.Erro(e.message ?: "Erro ao cadastrar.")
-            }
+            apiCall { RetrofitClient.api.cadastrar(request) }
+                .onSuccess { resposta ->
+                    // Já deixa o usuário logado depois do cadastro.
+                    userViewModel.aplicarLogin(resposta, senha)
+                    _cadastroState.value = CadastroState.Sucesso
+                }
+                .onFailure { e ->
+                    _cadastroState.value = CadastroState.Erro(e.message ?: "Erro ao cadastrar.")
+                }
         }
     }
 
