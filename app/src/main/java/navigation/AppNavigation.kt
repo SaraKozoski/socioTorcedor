@@ -34,6 +34,7 @@ import com.wideias.sociotorcedor.ui.cadastro.CadastroScreen
 import com.wideias.sociotorcedor.ui.meueespaco.MeuEspacoScreen
 import com.wideias.sociotorcedor.ui.apostas.ApostasScreen
 import com.wideias.sociotorcedor.ui.ingressos.ComprarIngressosScreen
+import com.wideias.sociotorcedor.ui.historico.HistoricoScreen
 
 
 
@@ -64,7 +65,8 @@ private val telasComNavegacao = listOf(
     "login",
     "pagamento_alimentacao",
     "cadastro",
-    "apostas"
+    "apostas",
+    "historico"
 )
 
 @Composable
@@ -201,6 +203,14 @@ fun NavegacaoInterna(
                 produtoId = id,
                 navController = navController,
                 carrinhoViewModel = carrinhoViewModel
+            )
+        }
+
+        composable("historico") {
+            HistoricoScreen(
+                navController = navController,
+                carrinhoViewModel = carrinhoViewModel,
+                userViewModel = userViewModel
             )
         }
 

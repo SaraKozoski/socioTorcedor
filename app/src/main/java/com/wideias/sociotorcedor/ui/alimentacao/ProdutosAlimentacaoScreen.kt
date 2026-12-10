@@ -220,15 +220,13 @@ fun CardapioResgateScreen(
     onVerDetalhes: (ProdutoAlimentacao) -> Unit
 ) {
     val pontosUsuario by userViewModel.pontos.collectAsState()
-    var resgateAtivo by remember { mutableStateOf<ResgateInfo?>(null) }
-    val context = LocalContext.current
+    var pedidoResgate by remember { mutableStateOf<PedidoResgate?>(null) }
 
-    resgateAtivo?.let { info ->
-        QrCodeResgateDialog(
-            resgate = info,
-            onDismiss = { resgateAtivo = null }
-        )
-    }
+    FluxoResgate(
+        pedido = pedidoResgate,
+        userViewModel = userViewModel,
+        onFinalizado = { pedidoResgate = null }
+    )
 
     val pontosMaximo = 250
     val valores = listOf(0, 50, 100, 150, 200, 250)
@@ -397,19 +395,11 @@ fun CardapioResgateScreen(
                         habilitado = temPontos,
                         onResgatar = {
                             if (temPontos) {
-                                userViewModel.resgatarProduto(produto.id) { resultado ->
-                                    resultado
-                                        .onSuccess { r ->
-                                            resgateAtivo = ResgateInfo(
-                                                codigo = r.qrCode,
-                                                nomeProduto = produto.nome,
-                                                pontos = pontosProduto
-                                            )
-                                        }
-                                        .onFailure {
-                                            Toast.makeText(context, it.message ?: "Erro no resgate", Toast.LENGTH_LONG).show()
-                                        }
-                                }
+                                pedidoResgate = PedidoResgate(
+                                    produtoId = produto.id,
+                                    nomeProduto = produto.nome,
+                                    pontos = pontosProduto
+                                )
                             }
                         },
                         onVerDetalhes = { onVerDetalhes(produto) }

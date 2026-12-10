@@ -19,6 +19,7 @@ import coil.compose.AsyncImage
 import com.wideias.sociotorcedor.ui.home.HomeColors
 import com.wideias.sociotorcedor.ui.theme.BebasNeue
 import com.wideias.sociotorcedor.ui.alimentacao.CarrinhoViewModel
+import com.wideias.sociotorcedor.ui.historico.HistoricoManager
 import com.wideias.sociotorcedor.viewmodel.UserViewModel
 import kotlinx.coroutines.launch
 
@@ -42,6 +43,7 @@ fun PagamentoScreen(
     var enviando by remember { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+    val context = androidx.compose.ui.platform.LocalContext.current
 
     val saldoInsuficiente = formaPagamento == "saldo" && saldoNumerico < total
 
@@ -103,13 +105,21 @@ fun PagamentoScreen(
                                     return@Button
                                 }
                                 enviando = true
+                                val itensPedido = carrinhoViewModel.itens.value
                                 userViewModel.finalizarPedido(
-                                    itens = carrinhoViewModel.itens.value,
+                                    itens = itensPedido,
                                     pagarComSaldo = formaPagamento == "saldo"
                                 ) { resultado ->
                                     scope.launch {
                                         resultado
                                             .onSuccess {
+                                                HistoricoManager.registrarCompra(
+                                                    context = context,
+                                                    usuarioId = userViewModel.usuario.value?.id,
+                                                    itens = itensPedido,
+                                                    total = it.total,
+                                                    pontosGanhos = it.pontosGanhos
+                                                )
                                                 carrinhoViewModel.limparCarrinho()
                                                 snackbarHostState.showSnackbar("Pedido realizado! +${it.pontosGanhos} pontos")
                                                 navController.popBackStack()
