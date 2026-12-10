@@ -34,6 +34,7 @@ import com.wideias.sociotorcedor.ui.cadastro.CadastroScreen
 import com.wideias.sociotorcedor.ui.meueespaco.MeuEspacoScreen
 import com.wideias.sociotorcedor.ui.apostas.ApostasScreen
 import com.wideias.sociotorcedor.ui.ingressos.ComprarIngressosScreen
+import com.wideias.sociotorcedor.ui.historico.HistoricoScreen
 
 
 
@@ -64,7 +65,8 @@ private val telasComNavegacao = listOf(
     "login",
     "pagamento_alimentacao",
     "cadastro",
-    "apostas"
+    "apostas",
+    "historico"
 )
 
 @Composable
@@ -142,7 +144,7 @@ fun NavegacaoInterna(
         }
 
         composable(Tela.Ingresso.rota) {
-            ComprarIngressosScreen(navController = navController,jogoIdSelecionado = -1)
+            ComprarIngressosScreen(navController = navController, userViewModel = userViewModel, jogoIdSelecionado = -1)
         }
 
         composable(
@@ -155,6 +157,7 @@ fun NavegacaoInterna(
                val jogoId = backStackEntry.arguments?.getInt("jogoId") ?: -1
                ComprarIngressosScreen(
                     navController = navController,
+                    userViewModel = userViewModel,
                     jogoIdSelecionado = jogoId
                 )
         }
@@ -203,6 +206,14 @@ fun NavegacaoInterna(
             )
         }
 
+        composable("historico") {
+            HistoricoScreen(
+                navController = navController,
+                carrinhoViewModel = carrinhoViewModel,
+                userViewModel = userViewModel
+            )
+        }
+
         composable("apostas") {
             ApostasScreen( navController = navController)
         }
@@ -241,7 +252,7 @@ fun NavegacaoInterna(
             }
         ) { backStackEntry ->
             val tipoPlano = backStackEntry.arguments?.getString("tipoPlano") ?: "RED"
-            PlanoDetalheScreen(tipoPlano = tipoPlano, navController = navController)
+            PlanoDetalheScreen(tipoPlano = tipoPlano, navController = navController, userViewModel = userViewModel)
         }
 
         composable(Tela.Time.rota) {

@@ -53,6 +53,10 @@ fun HeaderSection(
                     text = { Text("Apostas", fontFamily = BebasNeue, fontSize = 16.sp) },
                     onClick = { menuAberto = false; navController.navigate("apostas") }
                 )
+                DropdownMenuItem(
+                    text = { Text("Histórico", fontFamily = BebasNeue, fontSize = 16.sp) },
+                    onClick = { menuAberto = false; navController.navigate("historico") }
+                )
             }
         }
 

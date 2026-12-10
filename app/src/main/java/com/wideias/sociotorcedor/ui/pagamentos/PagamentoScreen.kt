@@ -19,6 +19,7 @@ import coil.compose.AsyncImage
 import com.wideias.sociotorcedor.ui.home.HomeColors
 import com.wideias.sociotorcedor.ui.theme.BebasNeue
 import com.wideias.sociotorcedor.ui.alimentacao.CarrinhoViewModel
+import com.wideias.sociotorcedor.ui.historico.HistoricoManager
 import com.wideias.sociotorcedor.viewmodel.UserViewModel
 import kotlinx.coroutines.launch
 
@@ -39,8 +40,10 @@ fun PagamentoScreen(
     val itensAgrupados = itens.groupBy { it.produto.id }
 
     var formaPagamento by remember { mutableStateOf<String?>(null) }
+    var enviando by remember { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+    val context = androidx.compose.ui.platform.LocalContext.current
 
     val saldoInsuficiente = formaPagamento == "saldo" && saldoNumerico < total
 
@@ -97,19 +100,39 @@ fun PagamentoScreen(
 
                         Button(
                             onClick = {
-                                scope.launch {
-                                    if (formaPagamento == "saldo") {
-                                        userViewModel.debitarSaldo(total)
-                                    } else {
-                                        userViewModel.adicionarPontos(total)
+                                if (!userViewModel.estaLogado) {
+                                    navController.navigate("login")
+                                    return@Button
+                                }
+                                enviando = true
+                                val itensPedido = carrinhoViewModel.itens.value
+                                userViewModel.finalizarPedido(
+                                    itens = itensPedido,
+                                    pagarComSaldo = formaPagamento == "saldo"
+                                ) { resultado ->
+                                    scope.launch {
+                                        resultado
+                                            .onSuccess {
+                                                HistoricoManager.registrarCompra(
+                                                    context = context,
+                                                    usuarioId = userViewModel.usuario.value?.id,
+                                                    itens = itensPedido,
+                                                    total = it.total,
+                                                    pontosGanhos = it.pontosGanhos
+                                                )
+                                                carrinhoViewModel.limparCarrinho()
+                                                snackbarHostState.showSnackbar("Pedido realizado! +${it.pontosGanhos} pontos")
+                                                navController.popBackStack()
+                                                navController.popBackStack()
+                                            }
+                                            .onFailure {
+                                                enviando = false
+                                                snackbarHostState.showSnackbar(it.message ?: "Erro no pedido")
+                                            }
                                     }
-                                    carrinhoViewModel.limparCarrinho()
-                                    snackbarHostState.showSnackbar("Pedido realizado com sucesso!")
-                                    navController.popBackStack()
-                                    navController.popBackStack()
                                 }
                             },
-                            enabled = formaPagamento != null && !saldoInsuficiente,
+                            enabled = formaPagamento != null && !saldoInsuficiente && !enviando,
                             shape = RoundedCornerShape(12.dp),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = HomeColors.Cards1,

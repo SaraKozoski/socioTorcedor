@@ -1,3 +1,4 @@
+package com.wideias.sociotorcedor.ui.ingressos
 
 enum class StatusIngresso { DISPONIVEL, ESGOTADO, EM_BREVE }
 
