@@ -17,6 +17,7 @@ import com.wideias.sociotorcedor.ui.home.HomeColors
 import com.wideias.sociotorcedor.ui.theme.BebasNeue
 import com.wideias.sociotorcedor.viewmodel.UserViewModel
 import androidx.compose.runtime.collectAsState
+import kotlinx.coroutines.launch
 
 
 @Composable
@@ -31,7 +32,10 @@ fun CreditoScreen(
     var formaPagamento    by remember { mutableStateOf<String?>(null) }
     var mostrarConfirmado by remember { mutableStateOf(false) }
 
+    var enviando          by remember { mutableStateOf(false) }
+
     val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
 
     LaunchedEffect(mostrarConfirmado) {
         if (mostrarConfirmado) {
@@ -80,12 +84,19 @@ fun CreditoScreen(
 
             Button(
                 onClick = {
-                    userViewModel.adicionarSaldo(valorNumerico)
-                    valorDigitado  = ""
-                    formaPagamento = null
-                    mostrarConfirmado = true
+                    enviando = true
+                    userViewModel.adicionarSaldo(valorNumerico) { r ->
+                        enviando = false
+                        r.onSuccess {
+                            valorDigitado  = ""
+                            formaPagamento = null
+                            mostrarConfirmado = true
+                        }.onFailure { e ->
+                            scope.launch { snackbarHostState.showSnackbar(e.message ?: "Erro na recarga") }
+                        }
+                    }
                 },
-                enabled  = habilitado,
+                enabled  = habilitado && !enviando,
                 modifier = Modifier.fillMaxWidth().height(52.dp),
                 shape    = RoundedCornerShape(12.dp),
                 colors   = ButtonDefaults.buttonColors(

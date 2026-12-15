@@ -1,136 +1,87 @@
 package com.wideias.sociotorcedor.data.repository
 
+import com.wideias.sociotorcedor.data.api.*
 import com.wideias.sociotorcedor.data.remote.*
-import com.wideias.sociotorcedor.ui.time.Jogo
-import com.wideias.sociotorcedor.ui.time.jogosMock
-import android.util.Log
 
+/**
+ * Agora lê jogos, elenco e classificação da sociotorcedor-api (tabelas jogos, jogadores, classificacao)
+ * e converte para os mesmos modelos (ApiPartida, ApiJogador, ApiClassificacao) que as telas já usam.
+ */
 class TimeRepository {
 
-    private val api = ApiFootballService.create()
+    private val api = RetrofitClient.api
 
-    private val API_KEY   = "d8711c94e050e1fe32d7d06f94dadc6f"
-    val TIME_ID           = 134
-    val LEAGUE_ID         = 71
-    val SEASON            = 2024
+    /** id do clube da casa no banco (tabela clubes). */
+    val CLUBE_ID = 1
 
-    suspend fun getPartidas(): Result<List<ApiPartida>> {
-        val partidas = jogosMock.mapIndexed { index, jogo ->
-            jogo.toApiPartida(id = index + 1)
-        }
-        return Result.success(partidas)
-    }
+    /** As telas (UltimosJogosScreen/ClassificacaoScreen) destacam o time com id 134. */
+    private val ID_TIME_CASA_NAS_TELAS = 134
 
-    suspend fun getElenco(): Result<List<ApiJogador>> {
-        return try {
-            val response = api.getElenco(API_KEY, TIME_ID)
+    suspend fun getPartidas(): Result<List<ApiPartida>> =
+        apiCall { api.jogos(clubeId = CLUBE_ID).map { it.toApiPartida() } }
 
-            val timeCorreto = response.response.find { it.team.id == TIME_ID }
+    suspend fun getElenco(): Result<List<ApiJogador>> =
+        apiCall { api.jogadores(CLUBE_ID).map { it.toApiJogador() } }
 
-            val jogadores = timeCorreto
-                ?.players
-                ?.map { it.toApiJogador() }
-                ?: response.response.firstOrNull()?.players?.map { it.toApiJogador() }
-                ?: emptyList()
+    suspend fun getClassificacao(): Result<List<ApiClassificacao>> =
+        apiCall { api.classificacao(1).map { it.toApiClassificacao() } }
 
-            Log.d("TimeRepository", "Elenco: ${jogadores.size}")
-            Result.success(jogadores)
+    private fun ClubeDto.toApiTime() = ApiTime(
+        time_id      = if (id == CLUBE_ID) ID_TIME_CASA_NAS_TELAS else id,
+        nome_popular = nome,
+        sigla        = sigla,
+        escudo       = escudoUrl ?: ""
+    )
 
-        } catch (e: Exception) {
-            Log.e("TimeRepository", "Erro elenco", e)
-            Result.failure(e)
-        }
-    }
-
-        suspend fun getClassificacao(): Result<List<ApiClassificacao>> {
-        return try {
-            val response = api.getClassificacao(API_KEY, LEAGUE_ID, SEASON)
-
-            val classificacao = response.response
-                .firstOrNull()
-                ?.league
-                ?.standings
-                ?.firstOrNull()
-                ?.map { it.toApiClassificacao() }
-                ?: emptyList()
-
-            Result.success(classificacao)
-
-        } catch (e: Exception) {
-            Result.failure(e)
-        }
-    }
-}
-
-private fun Jogo.toApiPartida(id: Int): ApiPartida {
-    val status = when {
-        aoVivo -> "ao_vivo"
-        futuro -> "agendado"
-        else   -> "encerrado"
-    }
-
-    return ApiPartida(
+    private fun JogoDto.toApiPartida() = ApiPartida(
         partida_id       = id,
-        data_realizacao  = data,
-        hora_realizacao  = "",
-        placar           = if (!futuro && !aoVivo) "$placarCasa x $placarVisitante" else null,
+        data_realizacao  = dataBr(dataHora),
+        hora_realizacao  = horaBr(dataHora),
+        placar           = if (golsMandante != null && golsVisitante != null) "$golsMandante x $golsVisitante" else null,
         status           = status,
-        time_mandante    = ApiTime(
-            time_id      = if (timeCasa == "CAP") 134 else 0,
-            nome_popular = timeCasa,
-            sigla        = timeCasa,
-            escudo       = ""
-        ),
-        time_visitante   = ApiTime(
-            time_id      = if (timeVisitante == "CAP") 134 else 0,
-            nome_popular = timeVisitante,
-            sigla        = timeVisitante,
-            escudo       = ""
-        ),
-        placar_mandante  = if (!futuro) placarCasa else null,
-        placar_visitante = if (!futuro) placarVisitante else null,
+        time_mandante    = mandante.toApiTime(),
+        time_visitante   = visitante.toApiTime(),
+        placar_mandante  = golsMandante,
+        placar_visitante = golsVisitante,
         campeonato       = ApiCampeonato(
-            campeonato_id = 0,
-            nome          = competicao,
-            slug          = competicao.lowercase().replace(" ", "-")
+            campeonato_id = campeonato.id,
+            nome          = campeonato.nome,
+            slug          = campeonato.nome.lowercase().replace(" ", "-")
         )
     )
-}
 
-
-private fun RawSquadPlayer.toApiJogador(): ApiJogador {
-    return ApiJogador(
+    private fun JogadorDto.toApiJogador() = ApiJogador(
         atleta_id        = id,
-        nome_popular     = name,
-        apelido          = name,
-        posicao          = position ?: "unknown",
-        camisa           = number,
-        foto             = photo,
-        data_nascimento  = "20/10/2000",
-        local_nascimento = "Ubatuba, SP",
-        altura           = 1.80,
-        peso             = null,
-        pe               = "direito",
-        historia         = " ${name ?: "desconecido"} cresceu nas ruas de Ubatuba, onde a bola nunca desgrudava do pé e o sonho de ser jogador parecia grande demais para quem jogava descalço na calçada. Com talento, disciplina e muita vontade, ele chamou a atenção do Soccer Club, vestiu a camisa com orgulho e transformou cada treino em uma chance de provar seu valor. Hoje, João Jonas entra em campo carregando a força da sua cidade, a paixão da torcida e a certeza de que ainda está só no começo de uma história feita de gols, superação e amor pelo futebol."
-        )
-}
+        nome_popular     = nome,
+        apelido          = nome,
+        // as telas traduzem os nomes em inglês (goalkeeper, defender...)
+        posicao          = when (posicao) {
+            "goleiro"  -> "Goalkeeper"
+            "defensor" -> "Defender"
+            "meia"     -> "Midfielder"
+            "atacante" -> "Attacker"
+            else       -> posicao
+        },
+        camisa           = numero,
+        foto             = fotoUrl,
+        data_nascimento  = dataNascimento?.let { dataBr(it) },
+        local_nascimento = localNascimento,
+        altura           = altura,
+        peso             = peso,
+        pe               = pe,
+        historia         = historia
+    )
 
-private fun RawStandingItem.toApiClassificacao(): ApiClassificacao {
-    return ApiClassificacao(
-        posicao     = rank,
-        time        = ApiTime(
-            time_id      = team.id,
-            nome_popular = team.name,
-            sigla        = team.name.take(3).uppercase(),
-            escudo       = team.logo
-        ),
-        pontos      = points,
-        jogos       = all.played,
-        vitorias    = all.win,
-        empates     = all.draw,
-        derrotas    = all.lose,
-        gols_pro    = all.goals.`for`,
-        gols_contra = all.goals.against,
-        saldo_gols  = goalsDiff
+    private fun ClassificacaoDto.toApiClassificacao() = ApiClassificacao(
+        posicao     = posicao,
+        time        = clube.toApiTime(),
+        pontos      = pontos,
+        jogos       = jogos,
+        vitorias    = vitorias,
+        empates     = empates,
+        derrotas    = derrotas,
+        gols_pro    = golsPro,
+        gols_contra = golsContra,
+        saldo_gols  = saldoGols
     )
 }

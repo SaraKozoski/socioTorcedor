@@ -21,10 +21,41 @@ import com.wideias.sociotorcedor.R
 import com.wideias.sociotorcedor.ui.home.HomeColors
 import com.wideias.sociotorcedor.ui.theme.BebasNeue
 import kotlinx.coroutines.launch
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.LocalActivity
+@Composable
+fun PlanosScreen(navController: NavController, viewModel: PlanosViewModel = viewModel(LocalActivity.current as ComponentActivity)
+) {
+    val state by viewModel.state.collectAsState()
+
+    when {
+        state.carregando -> Box(
+            modifier = Modifier.fillMaxSize().background(HomeColors.Fundo),
+            contentAlignment = Alignment.Center
+        ) {
+            CircularProgressIndicator(color = Color.White)
+        }
+
+        state.erro != null -> Column(
+            modifier = Modifier.fillMaxSize().background(HomeColors.Fundo),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Text("Erro ao carregar planos", color = Color.White)
+            Spacer(modifier = Modifier.height(8.dp))
+            Button(onClick = { viewModel.carregarPlanos() }) { Text("Tentar novamente") }
+        }
+
+        else -> PlanosContent(navController, state.planos)
+    }
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PlanosScreen(navController: NavController) {
+fun PlanosContent(navController: NavController, planosInfo: List<PlanoInfo>) {
     var planoSelecionado by remember { mutableStateOf(TipoPlano.NENHUM) }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
     val scope = rememberCoroutineScope()
@@ -86,7 +117,7 @@ fun PlanosScreen(navController: NavController) {
                 onAssinar = {
                     val tipo = planoAtual.tipo.name
                     scope.launch { sheetState.hide() }
-                    mostrarSheet = true
+                    mostrarSheet = false
                     navController.navigate("plano_detalhe/$tipo")
                 }
             )

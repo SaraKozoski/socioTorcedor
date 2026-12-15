@@ -1,5 +1,7 @@
 package com.wideias.sociotorcedor.ui.alimentacao
 
+import android.widget.Toast
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.background
@@ -218,14 +220,13 @@ fun CardapioResgateScreen(
     onVerDetalhes: (ProdutoAlimentacao) -> Unit
 ) {
     val pontosUsuario by userViewModel.pontos.collectAsState()
-    var resgateAtivo by remember { mutableStateOf<ResgateInfo?>(null) }
+    var pedidoResgate by remember { mutableStateOf<PedidoResgate?>(null) }
 
-    resgateAtivo?.let { info ->
-        QrCodeResgateDialog(
-            resgate = info,
-            onDismiss = { resgateAtivo = null }
-        )
-    }
+    FluxoResgate(
+        pedido = pedidoResgate,
+        userViewModel = userViewModel,
+        onFinalizado = { pedidoResgate = null }
+    )
 
     val pontosMaximo = 250
     val valores = listOf(0, 50, 100, 150, 200, 250)
@@ -394,9 +395,8 @@ fun CardapioResgateScreen(
                         habilitado = temPontos,
                         onResgatar = {
                             if (temPontos) {
-                                userViewModel.resgatarPontos(pontosProduto)
-                                resgateAtivo = ResgateInfo(
-                                    codigo = gerarCodigoResgate(),
+                                pedidoResgate = PedidoResgate(
+                                    produtoId = produto.id,
                                     nomeProduto = produto.nome,
                                     pontos = pontosProduto
                                 )

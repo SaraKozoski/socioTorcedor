@@ -1,3 +1,5 @@
+package com.wideias.sociotorcedor.ui.ingressos
+
 private val jogosMock = listOf(
     JogoDisponivel(
         id           = 1,

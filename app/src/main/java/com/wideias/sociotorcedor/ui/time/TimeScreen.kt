@@ -68,7 +68,10 @@ fun TimeScreen(
         ) {
             when (abaSelecionada) {
                 AbaTime.CLASSIFICACAO -> ClassificacaoScreen(viewModel = viewModel)
-                AbaTime.ULTIMOS_JOGOS -> UltimosJogosScreen(viewModel = viewModel)
+                AbaTime.ULTIMOS_JOGOS -> UltimosJogosScreen(
+                    viewModel = viewModel,
+                    onComprarClick = { partida -> navController.navigate("ingresso/${partida.partida_id}") }
+                )
                 AbaTime.ELENCO        -> ElencoScreen(navController = navController, viewModel = viewModel)
             }
         }
