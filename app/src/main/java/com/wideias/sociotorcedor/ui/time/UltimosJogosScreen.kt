@@ -42,7 +42,10 @@ private val BotaoFundo      get() = AppColors.timeButtonBg
 private const val TIME_CASA_ID = 134
 
 @Composable
-fun UltimosJogosScreen(viewModel: TimeViewModel = viewModel()) {
+fun UltimosJogosScreen(
+    viewModel: TimeViewModel = viewModel(),
+    onComprarClick: (ApiPartida) -> Unit = {}
+) {
 
     val state by viewModel.partidas.collectAsState()
 
@@ -91,7 +94,7 @@ fun UltimosJogosScreen(viewModel: TimeViewModel = viewModel()) {
                     items(partidas) { partida ->
                         when (partida.status) {
                             "ao_vivo", "intervalo" -> CardPartidaAoVivo(partida)
-                            "agendado"             -> CardPartidaFutura(partida)
+                            "agendado"             -> CardPartidaFutura(partida, onComprarClick = { onComprarClick(partida) })
                             else                   -> CardPartidaPassada(partida)
                         }
                     }
@@ -151,7 +154,7 @@ fun CardPartidaAoVivo(partida: ApiPartida) {
     }
 }
 @Composable
-fun CardPartidaFutura(partida: ApiPartida) {
+fun CardPartidaFutura(partida: ApiPartida, onComprarClick: () -> Unit) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -177,7 +180,7 @@ fun CardPartidaFutura(partida: ApiPartida) {
                 EscudoPartida(timeId = partida.time_visitante.time_id, escudoUrl = partida.time_visitante.escudo, sigla = partida.time_visitante.sigla)
             }
             Button(
-                onClick = { },
+                onClick = onComprarClick,
                 shape = RoundedCornerShape(50.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = BotaoFundo),
                 border = BorderStroke(1.5.dp, CardSecundBorda),
